@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF Q&A — AI 문서 어시스턴트</title>
+  <meta name="description" content="PDF 파일을 업로드하고 AI와 대화하세요. RAG 기반 지능형 문서 질의응답 시스템." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+
+<body>
+  <!-- ── Sidebar ─────────────────────────── -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <span class="logo-icon">⚡</span>
+        <span class="logo-text">DocuMind AI</span>
+      </div>
+      <button class="sidebar-toggle" id="sidebarToggle" aria-label="사이드바 접기">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 12h18M3 6h18M3 18h18" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- PDF 업로드 섹션 -->
+    <div class="upload-section">
+      <h3 class="section-label">문서 업로드</h3>
+      <div class="upload-box" id="uploadBox">
+        <div class="upload-icon">📄</div>
+        <p class="upload-hint">PDF 파일을 드래그하거나<br />클릭하여 업로드</p>
+        <input type="file" id="fileInput" accept=".pdf" hidden />
+        <button class="btn-upload" id="uploadBtn">파일 선택</button>
+      </div>
+
+      <!-- 업로드 진행 -->
+      <div class="progress-panel" id="progressPanel" hidden>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <p class="progress-text" id="progressText">처리 중...</p>
+      </div>
+
+      <!-- 문서 정보 -->
+      <div class="doc-info" id="docInfo" hidden>
+        <div class="doc-badge">
+          <span class="doc-icon">📋</span>
+          <div class="doc-meta">
+            <span class="doc-name" id="docName">—</span>
+            <span class="doc-chunks" id="docChunks">—</span>
+          </div>
+          <span class="doc-status-dot"></span>
+        </div>
+        <button class="btn-reupload" id="reuploadBtn">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+          다른 PDF 업로드
+        </button>
+      </div>
+    </div>
+
+    <div class="sidebar-divider"></div>
+
+    <!-- 설정 -->
+    <div class="settings-section">
+      <h3 class="section-label">설정</h3>
+      <div class="setting-item">
+        <label for="topK">검색 문서 수 (Top-K)</label>
+        <select id="topK">
+          <option value="3" selected>3</option>
+          <option value="5">5</option>
+          <option value="7">7</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="sidebar-divider"></div>
+
+    <!-- 액션 버튼 -->
+    <div class="action-section">
+      <button class="btn-action" id="resetChatBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+        대화 초기화
+      </button>
+      <button class="btn-action btn-danger" id="resetDbBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="3 6 5 6 21 6" />
+          <path d="M19 6l-1 14H6L5 6" />
+          <path d="M10 11v6M14 11v6" />
+        </svg>
+        DB 초기화
+      </button>
+    </div>
+
+    <div class="sidebar-footer">
+      <span class="footer-badge">Vector DB · Kiwi · RAG</span>
+    </div>
+  </aside>
+
+  <!-- ── Main ───────────────────────────── -->
+  <main class="main" id="main">
+    <!-- 헤더 -->
+    <header class="chat-header">
+      <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="메뉴">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 12h18M3 6h18M3 18h18" />
+        </svg>
+      </button>
+      <div class="header-title">
+        <span id="headerTitle">PDF 문서 분석 AI</span>
+      </div>
+      <div class="header-model-badge" id="modelBadge">exaone3.5:2.4b</div>
+    </header>
+
+    <!-- 채팅 영역 -->
+    <div class="chat-area" id="chatArea">
+      <!-- 빈 상태 -->
+      <div class="empty-state" id="emptyState">
+        <div class="empty-icon">
+          <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="16" y1="13" x2="8" y2="13" />
+            <line x1="16" y1="17" x2="8" y2="17" />
+            <polyline points="10 9 9 9 8 9" />
+          </svg>
+        </div>
+        <h2>PDF 문서를 업로드하세요</h2>
+        <p>왼쪽 사이드바에서 PDF 파일을 업로드하면<br />문서 내용을 기반으로 질문에 답해드려요.</p>
+        <div class="example-chips">
+          <button class="chip" data-q="이 문서의 핵심 내용을 요약해주세요">📝 핵심 요약</button>
+          <button class="chip" data-q="이 문서에서 중요한 키워드를 뽑아주세요">🔑 주요 키워드</button>
+          <button class="chip" data-q="이 문서의 목차나 구성을 알려주세요">📚 문서 구성</button>
+        </div>
+      </div>
+
+      <!-- 메시지 목록 -->
+      <div class="messages" id="messages"></div>
+    </div>
+
+    <!-- 입력 영역 -->
+    <div class="input-area">
+      <div class="input-container">
+        <textarea id="queryInput" class="query-input" placeholder="PDF 문서에 대해 질문하세요... (Enter 전송, Shift+Enter 줄바꿈)"
+          rows="1" disabled></textarea>
+        <div class="action-buttons">
+          <button class="btn-send" id="sendBtn" disabled aria-label="전송">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <line x1="22" y1="2" x2="11" y2="13" />
+              <polygon points="22 2 15 22 11 13 2 9 22 2" />
+            </svg>
+          </button>
+          <button class="btn-stop" id="stopBtn" aria-label="정지" hidden>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <rect x="6" y="6" width="12" height="12" rx="2" ry="2" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <p class="input-hint">AI가 틀릴 수 있습니다. 중요한 정보는 반드시 원문을 확인하세요.</p>
+    </div>
+  </main>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+
+</html>
